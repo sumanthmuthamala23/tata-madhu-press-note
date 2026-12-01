@@ -215,7 +215,7 @@ PRESS_NOTE_SHORT_PROMPT = JOURNALISM_BASE + (
     "- Header: సంక్షిప్త పత్రికా ప్రకటన\n"
     "- Dateline: స్థలం, తేదీ\n"
     "- ప్రధాన శీర్షిక (Headline): Punchy, high-impact headline.\n"
-    "- ప్రధాన వార్త (Core News): 1-2 sharp paragraphs (under 150 words) with zero filler.\n"
+    "- ప్రధాన వార్త (Core News): 1-2 sharp paragraphs (under 150 words total) with zero filler.\n"
     "- ముఖ్యాంశాలు (Bullets): 3 crisp bullet points.\n"
     "- విడుదల (Issued By): [Issuing Person / Organization Name & Designation]\n"
 )
@@ -388,7 +388,7 @@ if backup_key and backup_key != api_key_input:
     active_keys.append(backup_key)
 
 # =====================================================================
-# 5. MAIN STUDIO HEADER & 2 DEDICATED MODULES (TABS)
+# 5. MAIN STUDIO HEADER
 # =====================================================================
 st.markdown("""
 <div class="header-card">
@@ -401,252 +401,257 @@ if not api_key_input:
     st.warning("ముందుగా ఎడమవైపు సైడ్‌బార్‌లో మీ Gemini API Keyని నమోదు చేయండి.")
     st.stop()
 
+if "saved_media" not in st.session_state:
+    st.session_state["saved_media"] = None
 if "shared_press_notes_input" not in st.session_state:
     st.session_state["shared_press_notes_input"] = ""
 
-# Two Clean, Independent Modules
-mod_transcribe, mod_pressnote = st.tabs([
-    "🎙️ మాడ్యూల్ 1: ఆడియో / వీడియో ట్రాన్స్‌క్రిప్షన్ (Audio to Text)",
-    "📰 మాడ్యూల్ 2: పత్రికా ప్రకటన తయారీ (Press Note Creator)"
-])
-
 # =====================================================================
-# MODULE 1: DEDICATED AUDIO / VIDEO TRANSCRIBER (HASSLE-FREE MOBILE UPLOAD)
+# SECTION 1: ROOT-LEVEL AUDIO / VIDEO TRANSCRIBER (NEVER UNMOUNTS ON MOBILE)
 # =====================================================================
-with mod_transcribe:
-    st.subheader("🎙️ ఆడియో / వీడియో ఫైల్ లేదా మైక్ ద్వారా యథాతథ ట్రాన్స్‌క్రిప్షన్")
-    st.caption("మొబైల్ లేదా కంప్యూటర్ నుండి ఏ ఆడియో/వీడియో ఫైల్ అయినా అప్‌లోడ్ చేయండి. ఉన్నదున్నట్లు తెలుగు టెక్స్ట్‌గా మారుస్తుంది.")
+st.subheader("🎙️ 1. ఆడియో / వీడియో ట్రాన్స్‌క్రిప్షన్ (Audio / Video to Verbatim Telugu Text)")
+st.caption("మొబైల్ లేదా కంప్యూటర్ నుండి ఏ ఆడియో/వీడియో ఫైల్ అయినా అప్‌లోడ్ చేయండి. ఉన్నదున్నట్లు తెలుగు టెక్స్ట్‌గా మారుస్తుంది.")
 
-    # Top-level un-nested uploader so mobile browsers never drop the file stream
+col_up1, col_up2 = st.columns([3, 1])
+with col_up1:
+    # Placed at root level (outside st.tabs) so mobile browsers never drop the file stream
     uploaded_media = st.file_uploader(
         "📁 ఆడియో లేదా వీడియో ఫైల్ ఎంచుకోండి (.mp3, .m4a, .wav, .ogg, .mp4, .mov):",
-        accept_multiple_files=False,
-        key="dedicated_top_media_uploader"
+        type=None,
+        key="root_mobile_media_uploader"
     )
+with col_up2:
+    if st.session_state.get("saved_media") is not None:
+        st.write("")
+        if st.button("🗑️ ఫైల్ తొలగించు", use_container_width=True):
+            st.session_state["saved_media"] = None
+            st.rerun()
 
-    st.markdown("**లేదా నేరుగా మైక్ ద్వారా మాట్లాడండి:**")
-    recorded_mic = st.audio_input("🎤 వాయిస్ రికార్డ్ చేయండి (Mic)", key="dedicated_mic_recorder")
+if uploaded_media is not None:
+    file_bytes = uploaded_media.getvalue()
+    f_name = uploaded_media.name
+    fn_low = f_name.lower()
 
-    if st.button("⚡ ఆడియోను టెక్స్ట్‌గా మార్చండి (Transcribe Audio Now)", type="primary", use_container_width=True):
+    if fn_low.endswith((".m4a", ".aac")) or "m4a" in (uploaded_media.type or "").lower():
+        clean_mime = "audio/mp4"
+    elif fn_low.endswith(".mp3"):
+        clean_mime = "audio/mp3"
+    elif fn_low.endswith(".wav"):
+        clean_mime = "audio/wav"
+    elif fn_low.endswith((".ogg", ".opus")):
+        clean_mime = "audio/ogg"
+    elif fn_low.endswith((".mp4", ".m4v")):
+        clean_mime = "video/mp4"
+    elif fn_low.endswith(".mov"):
+        clean_mime = "video/quicktime"
+    else:
+        clean_mime = "audio/mp4"
+
+    st.session_state["saved_media"] = (f_name, file_bytes, clean_mime)
+
+if st.session_state.get("saved_media") is not None:
+    fn, fb, fm = st.session_state["saved_media"]
+    st.success(f"✅ ఆడియో/వీడియో ఫైల్ సిద్ధంగా ఉంది: **{fn}** ({len(fb)/(1024*1024):.2f} MB)")
+
+with st.expander("🎤 లేదా నేరుగా మైక్ ద్వారా మాట్లాడి రికార్డ్ చేయండి (Live Mic)", expanded=False):
+    recorded_mic = st.audio_input("వాయిస్ రికార్డ్ చేయండి (Mic)", key="root_mic_recorder")
+    if recorded_mic is not None:
+        st.session_state["saved_media"] = ("Live_Mic_Recording.wav", recorded_mic.getvalue(), "audio/wav")
+        st.success("✅ మైక్ రికార్డింగ్ సిద్ధంగా ఉంది!")
+
+if st.button("⚡ ఆడియోను టెక్స్ట్‌గా మార్చండి (Transcribe Audio Now)", type="primary", use_container_width=True):
+    if st.session_state.get("saved_media") is None:
+        st.error("⚠️ దయచేసి ముందుగా ఆడియో/వీడియో ఫైల్ ఎంచుకోండి లేదా మైక్‌లో రికార్డ్ చేయండి.")
+    else:
+        fn, fb, fm = st.session_state["saved_media"]
         target_part = None
 
-        if uploaded_media is not None:
-            file_bytes = uploaded_media.getvalue()
-            f_name = uploaded_media.name
-            fn_low = f_name.lower()
-
-            if fn_low.endswith((".m4a", ".aac")) or "m4a" in (uploaded_media.type or "").lower():
-                clean_mime = "audio/mp4"
-            elif fn_low.endswith(".mp3"):
-                clean_mime = "audio/mp3"
-            elif fn_low.endswith(".wav"):
-                clean_mime = "audio/wav"
-            elif fn_low.endswith((".ogg", ".opus")):
-                clean_mime = "audio/ogg"
-            elif fn_low.endswith((".mp4", ".m4v")):
-                clean_mime = "video/mp4"
-            elif fn_low.endswith(".mov"):
-                clean_mime = "video/quicktime"
-            else:
-                clean_mime = uploaded_media.type or "audio/mp4"
-
-            if len(file_bytes) > 20 * 1024 * 1024:
-                file_ext = os.path.splitext(f_name)[1] or ".mp4"
-                with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp:
-                    tmp.write(file_bytes)
-                    tmp_path = tmp.name
-                with st.spinner(f"పెద్ద ఫైల్ ({f_name}) అప్‌లోడ్ అవుతోంది..."):
-                    try:
-                        c = genai.Client(api_key=active_keys[0])
-                        up_ref = c.files.upload(file=tmp_path)
-                        if "video" in clean_mime:
-                            while up_ref.state.name == "PROCESSING":
-                                time.sleep(2)
-                                up_ref = c.files.get(name=up_ref.name)
-                        target_part = up_ref
-                    finally:
-                        if os.path.exists(tmp_path):
-                            os.remove(tmp_path)
-            else:
-                target_part = types.Part.from_bytes(data=file_bytes, mime_type=clean_mime)
-
-        elif recorded_mic is not None:
-            mic_bytes = recorded_mic.getvalue()
-            target_part = types.Part.from_bytes(data=mic_bytes, mime_type="audio/wav")
-
-        if target_part is None:
-            st.error("⚠️ దయచేసి ముందుగా ఆడియో/వీడియో ఫైల్ ఎంచుకోండి లేదా మైక్‌లో రికార్డ్ చేయండి.")
-        else:
-            with st.spinner("🎙️ ఆడియోను ఉన్నదున్నట్లు తెలుగులోకి ట్రాన్స్‌క్రైబ్ చేస్తోంది..."):
+        if len(fb) > 20 * 1024 * 1024:
+            file_ext = os.path.splitext(fn)[1] or ".mp4"
+            with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp:
+                tmp.write(fb)
+                tmp_path = tmp.name
+            with st.spinner(f"పెద్ద ఫైల్ ({fn}) అప్‌లోడ్ అవుతోంది..."):
                 try:
-                    transcript = generate_ai_response(
-                        active_keys,
-                        [target_part, "ఈ ఆడియో/వీడియోలో మాట్లాడిన విషయాన్ని మార్పులు లేకుండా ఉన్నదున్నట్లు (word-for-word) తెలుగులో ట్రాన్స్‌క్రైబ్ చేయండి."],
-                        TRANSCRIPTION_SYSTEM_INSTRUCTION,
-                        temperature=0.0
-                    )
-                    st.session_state["transcribed_result"] = transcript
-                    st.success("✅ ట్రాన్స్‌క్రిప్షన్ పూర్తయింది!")
-                except Exception as e:
-                    st.error(f"ట్రాన్స్‌క్రిప్షన్ లోపం: {str(e)}")
+                    c = genai.Client(api_key=active_keys[0])
+                    up_ref = c.files.upload(file=tmp_path)
+                    if "video" in fm:
+                        while up_ref.state.name == "PROCESSING":
+                            time.sleep(2)
+                            up_ref = c.files.get(name=up_ref.name)
+                    target_part = up_ref
+                finally:
+                    if os.path.exists(tmp_path):
+                        os.remove(tmp_path)
+        else:
+            target_part = types.Part.from_bytes(data=fb, mime_type=fm)
 
-    # Display Transcript & Direct Transfer Button to Module 2
-    if st.session_state.get("transcribed_result"):
-        st.divider()
-        st.markdown("#### 📝 యథాతథ ట్రాన్స్‌క్రిప్ట్ (Verbatim Transcript — ఎడిట్ చేసుకోవచ్చు):")
-        edited_transcript = st.text_area(
-            "ట్రాన్స్‌క్రైబ్ అయిన టెక్స్ట్:",
-            value=st.session_state["transcribed_result"],
-            height=220,
-            key="editable_transcript_box"
-        )
-        
-        col_tr1, col_tr2 = st.columns(2)
-        with col_tr1:
-            render_copy_button(edited_transcript, "📋 ట్రాన్స్‌క్రిప్ట్ కాపీ చేయండి", "btn_copy_tr")
-        with col_tr2:
-            if st.button("➡️ ఈ టెక్స్ట్‌ను ప్రెస్ నోట్ మాడ్యూల్‌లోకి పంపండి (Use for Press Note)", type="primary", use_container_width=True):
-                st.session_state["shared_press_notes_input"] = edited_transcript
-                st.success("✅ టెక్స్ట్ ప్రెస్ నోట్ బాక్స్‌లోకి పంపబడింది! పైన ఉన్న '📰 మాడ్యూల్ 2: పత్రికా ప్రకటన తయారీ' ట్యాబ్‌పై క్లిక్ చేయండి.")
+        with st.spinner("🎙️ ఆడియోను ఉన్నదున్నట్లు తెలుగులోకి ట్రాన్స్‌క్రైబ్ చేస్తోంది..."):
+            try:
+                transcript = generate_ai_response(
+                    active_keys,
+                    [target_part, "ఈ ఆడియో/వీడియోలో మాట్లాడిన విషయాన్ని మార్పులు లేకుండా ఉన్నదున్నట్లు (word-for-word) తెలుగులో ట్రాన్స్‌క్రైబ్ చేయండి."],
+                    TRANSCRIPTION_SYSTEM_INSTRUCTION,
+                    temperature=0.0
+                )
+                st.session_state["transcribed_result"] = transcript
+                st.success("✅ ట్రాన్స్‌క్రిప్షన్ పూర్తయింది!")
+            except Exception as e:
+                st.error(f"ట్రాన్స్‌క్రిప్షన్ లోపం: {str(e)}")
+
+if st.session_state.get("transcribed_result"):
+    st.markdown("#### 📝 యథాతథ ట్రాన్స్‌క్రిప్ట్ (Verbatim Transcript — ఎడిట్ చేసుకోవచ్చు):")
+    edited_transcript = st.text_area(
+        "ట్రాన్స్‌క్రైబ్ అయిన టెక్స్ట్:",
+        value=st.session_state["transcribed_result"],
+        height=190,
+        key="editable_transcript_box"
+    )
+    
+    col_tr1, col_tr2 = st.columns(2)
+    with col_tr1:
+        render_copy_button(edited_transcript, "📋 ట్రాన్స్‌క్రిప్ట్ కాపీ చేయండి", "btn_copy_tr")
+    with col_tr2:
+        if st.button("⬇️ కింద ఉన్న ప్రెస్ నోట్ బాక్స్‌లోకి పంపండి (Use for Press Note)", use_container_width=True):
+            st.session_state["shared_press_notes_input"] = edited_transcript
+            st.rerun()
+
+st.divider()
 
 # =====================================================================
-# MODULE 2: UNIVERSAL PRESS NOTE CREATOR (NO DROPDOWNS, CLEAN & FAST)
+# SECTION 2: UNIVERSAL PRESS NOTE CREATOR (NO DROPDOWNS, CLEAN & FAST)
 # =====================================================================
-with mod_pressnote:
-    st.subheader("📰 పత్రికా ప్రకటన తయారీ (ఏ వ్యక్తికైనా / ఏ అంశంపైనైనా)")
+st.subheader("📰 2. పత్రికా ప్రకటన తయారీ (Press Note Creator — ఏ వ్యక్తికైనా / ఏ అంశంపైనైనా)")
 
-    # Row 1: Speaker / Organization (Optional - Works for anyone)
-    col_s1, col_s2 = st.columns([1.2, 1.3])
-    with col_s1:
-        issuer_name = st.text_input(
-            "👤 ప్రకటనకర్త పేరు / సంస్థ (Speaker / Organization Name):",
-            placeholder="ఉదా: జిల్లా కలెక్టర్ / రైతు సంఘం / నాయకుడి పేరు...",
-            key="pn_issuer_name"
-        )
-    with col_s2:
-        issuer_desig = st.text_input(
-            "🏷️ హోదా / చిరునామా (Designation / Details):",
-            placeholder="ఉదా: అధ్యక్షులు / ఖమ్మం జిల్లా...",
-            key="pn_issuer_desig"
-        )
-
-    # Row 2: Date, Location (English -> Telugu), and Format Length
-    col_m1, col_m2, col_m3 = st.columns([1, 1.4, 1.3])
-    with col_m1:
-        st.markdown("##### 📅 తేదీ (Date):")
-        selected_date = st.date_input("తేదీ", value=datetime.date.today(), label_visibility="collapsed")
-        formatted_date = selected_date.strftime("%d-%m-%Y")
-
-    with col_m2:
-        st.markdown("##### 📍 స్థలం (Location):")
-        if "final_loc_key" not in st.session_state:
-            st.session_state["final_loc_key"] = "ఖమ్మం"
-        loc_eng = st.text_input("ఇంగ్లీష్‌లో స్థలం:", placeholder="e.g. Khammam, Hyderabad...", key="loc_eng_in", label_visibility="collapsed")
-        if st.button("🔄 తెలుగులోకి మార్చండి", use_container_width=True):
-            if loc_eng.strip():
-                st.session_state["final_loc_key"] = google_transliterate_telugu(loc_eng)
-                st.rerun()
-        final_location = st.text_input("ఫైనల్ స్థలం:", key="final_loc_key", label_visibility="collapsed")
-
-    with col_m3:
-        st.markdown("##### 📝 ప్రెస్ నోట్ రకం (Format):")
-        press_format = st.radio(
-            "రకం:",
-            ["📰 సమగ్ర ప్రకటన (Long Print)", "⚡ సంక్షిప్త ప్రకటన (Short Digital)"],
-            index=0,
-            label_visibility="collapsed"
-        )
-
-    st.write("")
-
-    # Main Content Box (Pre-filled if sent from Audio Transcriber, or type directly)
-    st.markdown("##### ✍️ సమాచారం / ఆడియో ట్రాన్స్‌క్రిప్ట్ / సిట్యుయేషన్ వివరాలు:")
-    press_source_text = st.text_area(
-        "ఇక్కడ మీ సమాచారం రాయండి (English, Telugu, or Tanglish) — లేదా ఆడియో ట్రాన్స్‌క్రిప్ట్ ఇక్కడ కనిపిస్తుంది:",
-        value=st.session_state.get("shared_press_notes_input", ""),
-        height=170,
-        key="main_press_input_area",
-        placeholder="వివరాలు, ముఖ్యాంశాలు లేదా ఆడియో ట్రాన్స్‌క్రిప్ట్ ఇక్కడ నమోదు చేయండి..."
+col_s1, col_s2 = st.columns([1.2, 1.3])
+with col_s1:
+    issuer_name = st.text_input(
+        "👤 ప్రకటనకర్త పేరు / సంస్థ (Speaker / Organization Name):",
+        placeholder="ఉదా: జిల్లా కలెక్టర్ / రైతు సంఘం / నాయకుడి పేరు...",
+        key="pn_issuer_name"
+    )
+with col_s2:
+    issuer_desig = st.text_input(
+        "🏷️ హోదా / చిరునామా (Designation / Details):",
+        placeholder="ఉదా: అధ్యక్షులు / ఖమ్మం జిల్లా...",
+        key="pn_issuer_desig"
     )
 
-    extra_instructions = st.text_input(
-        "💡 అదనపు సూచనలు / సిట్యుయేషన్ (Optional Instructions — ఉదా: 'రైతుల ఆవేదనను హైలైట్ చేయండి', 'ప్రభుత్వం స్పందించాలని డిమాండ్ చేర్చండి'):",
-        placeholder="ఏదైనా ప్రత్యేక సూచన ఉంటే ఇక్కడ రాయండి..."
+col_m1, col_m2, col_m3 = st.columns([1, 1.4, 1.3])
+with col_m1:
+    st.markdown("##### 📅 తేదీ (Date):")
+    selected_date = st.date_input("తేదీ", value=datetime.date.today(), label_visibility="collapsed")
+    formatted_date = selected_date.strftime("%d-%m-%Y")
+
+with col_m2:
+    st.markdown("##### 📍 స్థలం (Location):")
+    if "final_loc_key" not in st.session_state:
+        st.session_state["final_loc_key"] = "ఖమ్మం"
+    loc_eng = st.text_input("ఇంగ్లీష్‌లో స్థలం:", placeholder="e.g. Khammam, Hyderabad...", key="loc_eng_in", label_visibility="collapsed")
+    if st.button("🔄 తెలుగులోకి మార్చండి", use_container_width=True):
+        if loc_eng.strip():
+            st.session_state["final_loc_key"] = google_transliterate_telugu(loc_eng)
+            st.rerun()
+    final_location = st.text_input("ఫైనల్ స్థలం:", key="final_loc_key", label_visibility="collapsed")
+
+with col_m3:
+    st.markdown("##### 📝 ప్రెస్ నోట్ రకం (Format):")
+    press_format = st.radio(
+        "రకం:",
+        ["📰 సమగ్ర ప్రకటన (Long Print)", "⚡ సంక్షిప్త ప్రకటన (Short Digital)"],
+        index=0,
+        label_visibility="collapsed"
     )
 
-    if st.button("🚀 పత్రికా ప్రకటన రూపొందించండి (Generate Press Note)", type="primary", use_container_width=True):
-        if not press_source_text.strip() and not extra_instructions.strip():
-            st.error("⚠️ దయచేసి సమాచారం నమోదు చేయండి లేదా మాడ్యూల్ 1 నుండి ఆడియో ట్రాన్స్‌క్రిప్ట్ పంపండి.")
-        else:
-            is_short = "Short" in press_format
-            chosen_sys = PRESS_NOTE_SHORT_PROMPT if is_short else PRESS_NOTE_LONG_PROMPT
-            issuer_info = issuer_name.strip() if issuer_name.strip() else "సంబంధిత ప్రతినిధి / సంస్థ"
-            desig_info = f" ({issuer_desig.strip()})" if issuer_desig.strip() else ""
+st.write("")
 
-            prompt_payload = (
-                f"ప్రకటనకర్త / సంస్థ: {issuer_info}{desig_info}\n"
-                f"స్థలం: {final_location}\n"
-                f"తేదీ: {formatted_date}\n\n"
-                f"--- సమాచారం / ట్రాన్స్‌క్రిప్ట్ ---\n{press_source_text.strip()}\n\n"
-                f"--- అదనపు సూచనలు ---\n{extra_instructions.strip()}\n\n"
-                "పై సమాచారం ఆధారంగా జర్నలిజం నియమాల ప్రకారం ప్రామాణిక తెలుగు పత్రికా ప్రకటనను రూపొందించండి."
-            )
+st.markdown("##### ✍️ సమాచారం / ఆడియో ట్రాన్స్‌క్రిప్ట్ / సిట్యుయేషన్ వివరాలు:")
+press_source_text = st.text_area(
+    "ఇక్కడ మీ సమాచారం రాయండి (English, Telugu, or Tanglish) — లేదా పై నుండి పంపిన ట్రాన్స్‌క్రిప్ట్ ఇక్కడ కనిపిస్తుంది:",
+    value=st.session_state.get("shared_press_notes_input", ""),
+    height=170,
+    key="main_press_input_area",
+    placeholder="వివరాలు, ముఖ్యాంశాలు లేదా ఆడియో ట్రాన్స్‌క్రిప్ట్ ఇక్కడ నమోదు చేయండి..."
+)
 
-            with st.spinner("⚡ జర్నలిజం శైలిలో పత్రికా ప్రకటన రూపొందుతోంది..."):
-                try:
-                    generated_note = generate_ai_response(active_keys, [prompt_payload], chosen_sys, temperature=0.25)
-                    st.session_state["draft_note"] = generated_note
-                    st.session_state["final_note"] = generated_note
-                    st.session_state["is_short_selected"] = is_short
-                    st.session_state["is_finalized"] = False
-                except Exception as e:
-                    st.error(f"సర్వర్ లోపం: {str(e)}")
+extra_instructions = st.text_input(
+    "💡 అదనపు సూచనలు / సిట్యుయేషన్ (Optional Instructions — ఉదా: 'రైతుల ఆవేదనను హైలైట్ చేయండి', 'ప్రభుత్వం స్పందించాలని డిమాండ్ చేర్చండి'):",
+    placeholder="ఏదైనా ప్రత్యేక సూచన ఉంటే ఇక్కడ రాయండి..."
+)
 
-    # Edit & Finalize Section
-    if "draft_note" in st.session_state:
-        st.divider()
-        st.subheader("✏️ ముసాయిదా పరిశీలన & సవరణ (Edit Draft)")
-        edited_note = st.text_area(
-            "ప్రెస్ నోట్‌ను ఇక్కడ నేరుగా సవరించవచ్చు:",
-            value=st.session_state.get("draft_note", ""),
-            height=250,
-            key="editor_area"
+if st.button("🚀 పత్రికా ప్రకటన రూపొందించండి (Generate Press Note)", type="primary", use_container_width=True):
+    if not press_source_text.strip() and not extra_instructions.strip():
+        st.error("⚠️ దయచేసి సమాచారం నమోదు చేయండి లేదా పైన ఉన్న ఆడియో ట్రాన్స్‌క్రిప్ట్‌ను ఇక్కడకు పంపండి.")
+    else:
+        is_short = "Short" in press_format
+        chosen_sys = PRESS_NOTE_SHORT_PROMPT if is_short else PRESS_NOTE_LONG_PROMPT
+        issuer_info = issuer_name.strip() if issuer_name.strip() else "సంబంధిత ప్రతినిధి / సంస్థ"
+        desig_info = f" ({issuer_desig.strip()})" if issuer_desig.strip() else ""
+
+        prompt_payload = (
+            f"ప్రకటనకర్త / సంస్థ: {issuer_info}{desig_info}\n"
+            f"స్థలం: {final_location}\n"
+            f"తేదీ: {formatted_date}\n\n"
+            f"--- సమాచారం / ట్రాన్స్‌క్రిప్ట్ ---\n{press_source_text.strip()}\n\n"
+            f"--- అదనపు సూచనలు ---\n{extra_instructions.strip()}\n\n"
+            "పై సమాచారం ఆధారంగా జర్నలిజం నియమాల ప్రకారం ప్రామాణిక తెలుగు పత్రికా ప్రకటనను రూపొందించండి."
         )
 
-        if st.button("✅ ఖరారు చేయండి — లెటర్‌హెడ్ & ఎగుమతి వీక్షించండి (Finalize)", type="primary", use_container_width=True):
-            st.session_state["final_note"] = edited_note
-            st.session_state["is_finalized"] = True
+        with st.spinner("⚡ జర్నలిజం శైలిలో పత్రికా ప్రకటన రూపొందుతోంది..."):
+            try:
+                generated_note = generate_ai_response(active_keys, [prompt_payload], chosen_sys, temperature=0.25)
+                st.session_state["draft_note"] = generated_note
+                st.session_state["final_note"] = generated_note
+                st.session_state["is_short_selected"] = is_short
+                st.session_state["is_finalized"] = False
+            except Exception as e:
+                st.error(f"సర్వర్ లోపం: {str(e)}")
 
-    # Final Letterhead Preview & Export
-    if st.session_state.get("is_finalized", False):
-        final_content = st.session_state.get("final_note", "")
-        is_short = st.session_state.get("is_short_selected", False)
-        
-        lines = [line.strip() for line in final_content.split("\n") if line.strip()]
-        headline = lines[0] if lines else "అధికారిక పత్రికా ప్రకటన"
-        for l in lines:
-            if "శీర్షిక" in l or ":" in l:
-                cand = l.split(":")[-1].strip().replace("*", "")
-                if len(cand) > 10:
-                    headline = cand
-                    break
+# Edit & Finalize Section
+if "draft_note" in st.session_state:
+    st.divider()
+    st.subheader("✏️ ముసాయిదా పరిశీలన & సవరణ (Edit Draft)")
+    edited_note = st.text_area(
+        "ప్రెస్ నోట్‌ను ఇక్కడ నేరుగా సవరించవచ్చు:",
+        value=st.session_state.get("draft_note", ""),
+        height=250,
+        key="editor_area"
+    )
 
-        st.divider()
-        st.subheader("📄 అధికారిక లెటర్‌హెడ్ వీక్షణ (Official Letterhead View)")
+    if st.button("✅ ఖరారు చేయండి — లెటర్‌హెడ్ & ఎగుమతి వీక్షించండి (Finalize)", type="primary", use_container_width=True):
+        st.session_state["final_note"] = edited_note
+        st.session_state["is_finalized"] = True
 
-        safe_issuer = issuer_name.strip() or "అధికారిక పత్రికా ప్రకటన"
-        safe_desig = issuer_desig.strip()
-        desig_block = f'<div style="font-size: 14px; font-weight: 600; color: #4b5563;">{safe_desig}</div>' if safe_desig else ""
-        footer_block = f"విడుదల: {safe_issuer}" + (f" ({safe_desig})" if safe_desig else "")
+# Final Letterhead Preview & Export
+if st.session_state.get("is_finalized", False):
+    final_content = st.session_state.get("final_note", "")
+    is_short = st.session_state.get("is_short_selected", False)
+    
+    lines = [line.strip() for line in final_content.split("\n") if line.strip()]
+    headline = lines[0] if lines else "అధికారిక పత్రికా ప్రకటన"
+    for l in lines:
+        if "శీర్షిక" in l or ":" in l:
+            cand = l.split(":")[-1].strip().replace("*", "")
+            if len(cand) > 10:
+                headline = cand
+                break
 
-        formatted_body = (
-            final_content.replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("**", "")
-            .replace("\n", "<br>")
-        )
+    st.divider()
+    st.subheader("📄 అధికారిక లెటర్‌హెడ్ వీక్షణ (Official Letterhead View)")
 
-        canvas_html = f"""<div class="letterhead-container">
+    safe_issuer = issuer_name.strip() or "అధికారిక పత్రికా ప్రకటన"
+    safe_desig = issuer_desig.strip()
+    desig_block = f'<div style="font-size: 14px; font-weight: 600; color: #4b5563;">{safe_desig}</div>' if safe_desig else ""
+    footer_block = f"విడుదల: {safe_issuer}" + (f" ({safe_desig})" if safe_desig else "")
+
+    formatted_body = (
+        final_content.replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("**", "")
+        .replace("\n", "<br>")
+    )
+
+    canvas_html = f"""<div class="letterhead-container">
 <div style="border-bottom: 2.5px solid #581c87; padding-bottom: 12px; margin-bottom: 18px; text-align: center;">
     <h2 style="color: #581c87; margin: 0; font-size: 24px; font-weight: 800;">{safe_issuer}</h2>
     {desig_block}
@@ -662,60 +667,60 @@ with mod_pressnote:
 </div>
 </div>"""
 
-        st.markdown(canvas_html, unsafe_allow_html=True)
-        st.write("")
+    st.markdown(canvas_html, unsafe_allow_html=True)
+    st.write("")
 
-        render_copy_button(final_content, "📋 పూర్తి ప్రెస్ నోట్ కాపీ చేయండి (Copy Full Text)", "btn_copy_final")
-        col_d1, col_d2, col_d3 = st.columns(3)
-        with col_d1:
-            docx_data = create_docx_press_note(final_content, formatted_date, final_location, issuer_name, issuer_desig, is_short)
-            st.download_button(
-                label="📄 Word File (.DOCX)",
-                data=docx_data,
-                file_name=f"PressNote_{formatted_date}.docx",
-                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                use_container_width=True
-            )
-        with col_d2:
-            html_page = get_printable_letterhead_html(final_content, formatted_date, final_location, issuer_name, issuer_desig)
-            st.download_button(
-                label="🖨️ Print / PDF (.HTML)",
-                data=html_page,
-                file_name=f"PressNote_Print_{formatted_date}.html",
-                mime="text/html",
-                use_container_width=True
-            )
-        with col_d3:
-            st.download_button(
-                label="📥 Text File (.TXT)",
-                data=final_content,
-                file_name=f"PressNote_{formatted_date}.txt",
-                mime="text/plain",
-                use_container_width=True
-            )
+    render_copy_button(final_content, "📋 పూర్తి ప్రెస్ నోట్ కాపీ చేయండి (Copy Full Text)", "btn_copy_final")
+    col_d1, col_d2, col_d3 = st.columns(3)
+    with col_d1:
+        docx_data = create_docx_press_note(final_content, formatted_date, final_location, issuer_name, issuer_desig, is_short)
+        st.download_button(
+            label="📄 Word File (.DOCX)",
+            data=docx_data,
+            file_name=f"PressNote_{formatted_date}.docx",
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            use_container_width=True
+        )
+    with col_d2:
+        html_page = get_printable_letterhead_html(final_content, formatted_date, final_location, issuer_name, issuer_desig)
+        st.download_button(
+            label="🖨️ Print / PDF (.HTML)",
+            data=html_page,
+            file_name=f"PressNote_Print_{formatted_date}.html",
+            mime="text/html",
+            use_container_width=True
+        )
+    with col_d3:
+        st.download_button(
+            label="📥 Text File (.TXT)",
+            data=final_content,
+            file_name=f"PressNote_{formatted_date}.txt",
+            mime="text/plain",
+            use_container_width=True
+        )
 
-        st.write("")
-        st.subheader("🌐 సోషల్ మీడియా & TV స్క్రోల్")
-        tv_scroll_text = f"BREAKING NEWS: {headline} — {final_location} ({formatted_date})"
-        whatsapp_text = f"*{headline}*\n\n{final_content}\n\n_{footer_block}_"
-        twitter_text = f"📰 {headline[:210]}\n\n#Telangana #NewsUpdate #PressRelease"
+    st.write("")
+    st.subheader("🌐 సోషల్ మీడియా & TV స్క్రోల్")
+    tv_scroll_text = f"BREAKING NEWS: {headline} — {final_location} ({formatted_date})"
+    whatsapp_text = f"*{headline}*\n\n{final_content}\n\n_{footer_block}_"
+    twitter_text = f"📰 {headline[:210]}\n\n#Telangana #NewsUpdate #PressRelease"
 
-        st1, st2, st3, st4 = st.tabs(["🟢 WhatsApp", "📺 TV Scroll", "🔵 X (Twitter)", "✈️ Telegram"])
-        with st1:
-            st.text_area("WhatsApp Format:", value=whatsapp_text, height=150)
-            render_copy_button(whatsapp_text, "📋 WhatsApp కాపీ", "cp_wa")
-            st.link_button("📲 WhatsApp లో షేర్ చేయండి", f"https://api.whatsapp.com/send?text={urllib.parse.quote(whatsapp_text[:1400])}", use_container_width=True)
-        with st2:
-            st.text_area("TV Channel Ticker / Scroll:", value=tv_scroll_text, height=85)
-            render_copy_button(tv_scroll_text, "📋 TV స్క్రోల్ కాపీ", "cp_tv")
-        with st3:
-            st.text_area("X (Twitter) Post:", value=twitter_text, height=100)
-            render_copy_button(twitter_text, "📋 X పోస్ట్ కాపీ", "cp_tw")
-            st.link_button("🐦 X లో పోస్ట్ చేయండి", f"https://twitter.com/intent/tweet?text={urllib.parse.quote(twitter_text)}", use_container_width=True)
-        with st4:
-            st.text_area("Telegram Post:", value=whatsapp_text, height=150)
-            render_copy_button(whatsapp_text, "📋 Telegram కాపీ", "cp_tg")
-            st.link_button("✈️ Telegram లో షేర్ చేయండి", f"https://t.me/share/url?url=&text={urllib.parse.quote(whatsapp_text[:1400])}", use_container_width=True)
+    st1, st2, st3, st4 = st.tabs(["🟢 WhatsApp", "📺 TV Scroll", "🔵 X (Twitter)", "✈️ Telegram"])
+    with st1:
+        st.text_area("WhatsApp Format:", value=whatsapp_text, height=150)
+        render_copy_button(whatsapp_text, "📋 WhatsApp కాపీ", "cp_wa")
+        st.link_button("📲 WhatsApp లో షేర్ చేయండి", f"https://api.whatsapp.com/send?text={urllib.parse.quote(whatsapp_text[:1400])}", use_container_width=True)
+    with st2:
+        st.text_area("TV Channel Ticker / Scroll:", value=tv_scroll_text, height=85)
+        render_copy_button(tv_scroll_text, "📋 TV స్క్రోల్ కాపీ", "cp_tv")
+    with st3:
+        st.text_area("X (Twitter) Post:", value=twitter_text, height=100)
+        render_copy_button(twitter_text, "📋 X పోస్ట్ కాపీ", "cp_tw")
+        st.link_button("🐦 X లో పోస్ట్ చేయండి", f"https://twitter.com/intent/tweet?text={urllib.parse.quote(twitter_text)}", use_container_width=True)
+    with st4:
+        st.text_area("Telegram Post:", value=whatsapp_text, height=150)
+        render_copy_button(whatsapp_text, "📋 Telegram కాపీ", "cp_tg")
+        st.link_button("✈️ Telegram లో షేర్ చేయండి", f"https://t.me/share/url?url=&text={urllib.parse.quote(whatsapp_text[:1400])}", use_container_width=True)
 
 # Footer
 st.markdown("---")
