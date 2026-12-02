@@ -207,7 +207,7 @@ PRESS_NOTE_SHORT_PROMPT = JOURNALISM_BASE + (
 )
 
 # =====================================================================
-# 3. HELPER FUNCTIONS (WITH HARD TIMEOUT & ZERO THINKING LATENCY)
+# 3. HELPER FUNCTIONS (USING GEMINI-3.8-FLASH & ACTIVE MODELS)
 # =====================================================================
 def google_transliterate_telugu(text: str) -> str:
     if not text.strip():
@@ -232,34 +232,28 @@ def google_transliterate_telugu(text: str) -> str:
             converted_words.append(word)
     return " ".join(converted_words)
 
-def generate_ai_response(keys: list, contents_list: list, system_instruction: str, temperature=0.25, timeout_sec=20):
+def generate_ai_response(keys: list, contents_list: list, system_instruction: str, temperature=0.25, timeout_sec=25):
     last_error = None
-    # Active fast models on v1beta
-    active_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    # Active models specified by Google API v1beta
+    active_models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash"]
     
     for key in keys:
         if not key or not key.strip():
             continue
         try:
-            # Enforce strict HTTP timeout so the UI never hangs forever
             client = genai.Client(
                 api_key=key.strip(),
                 http_options=types.HttpOptions(timeout=timeout_sec * 1000)
             )
             for model_name in active_models:
                 try:
-                    config_args = {
-                        "system_instruction": system_instruction,
-                        "temperature": temperature,
-                    }
-                    # Disable internal thinking on 2.5-flash for instant 2-second output
-                    if "2.5" in model_name:
-                        config_args["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
-
                     res = client.models.generate_content(
                         model=model_name,
                         contents=contents_list,
-                        config=types.GenerateContentConfig(**config_args),
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            temperature=temperature,
+                        ),
                     )
                     if res and res.text:
                         return res.text
@@ -596,7 +590,7 @@ if st.button("🚀 పత్రికా ప్రకటన రూపొంద�
 
         with st.spinner("⚡ పత్రికా ప్రకటన సిద్ధమవుతోంది (2-3 సెకన్లు)..."):
             try:
-                generated_note = generate_ai_response(active_keys, [prompt_payload], chosen_sys, temperature=0.25, timeout_sec=15)
+                generated_note = generate_ai_response(active_keys, [prompt_payload], chosen_sys, temperature=0.25, timeout_sec=20)
                 st.session_state["draft_note"] = generated_note
                 st.session_state["final_note"] = generated_note
                 st.session_state["is_short_selected"] = is_short
