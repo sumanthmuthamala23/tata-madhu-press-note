@@ -407,17 +407,21 @@ if "shared_press_notes_input" not in st.session_state:
     st.session_state["shared_press_notes_input"] = ""
 
 # =====================================================================
-# SECTION 1: ROOT-LEVEL AUDIO / VIDEO TRANSCRIBER (NEVER UNMOUNTS ON MOBILE)
+# SECTION 1: AUDIO / VIDEO TRANSCRIBER (WITH MOBILE SAFE-LOAD GUIDE)
 # =====================================================================
 st.subheader("🎙️ 1. ఆడియో / వీడియో ట్రాన్స్‌క్రిప్షన్ (Audio / Video to Verbatim Telugu Text)")
-st.caption("మొబైల్ లేదా కంప్యూటర్ నుండి ఏ ఆడియో/వీడియో ఫైల్ అయినా అప్‌లోడ్ చేయండి. ఉన్నదున్నట్లు తెలుగు టెక్స్ట్‌గా మారుస్తుంది.")
+
+st.info(
+    "📱 **మొబైల్ ఆడియో అటాచ్ సూచన (Important for Android):**\n"
+    "1. **Google Chrome** బ్రౌజర్‌లో ఓపెన్ చేయండి (Firefox మొబైల్‌లో ఫైల్ పిక్కర్ తెరిచినప్పుడు బ్యాక్‌గ్రౌండ్ కనెక్షన్ కట్ అవుతుంది).\n"
+    "2. ఫైల్ ఎంచుకునేటప్పుడు పైన ఉన్న *'Audio'* బటన్ కాకుండా **My Files (పసుపు ఫోల్డర్) ➔ Internal Storage ➔ Recordings / Downloads** నుండి ఎంచుకోండి."
+)
 
 col_up1, col_up2 = st.columns([3, 1])
 with col_up1:
-    # Placed at root level (outside st.tabs) so mobile browsers never drop the file stream
     uploaded_media = st.file_uploader(
         "📁 ఆడియో లేదా వీడియో ఫైల్ ఎంచుకోండి (.mp3, .m4a, .wav, .ogg, .mp4, .mov):",
-        type=None,
+        accept_multiple_files=False,
         key="root_mobile_media_uploader"
     )
 with col_up2:
