@@ -171,57 +171,43 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # =====================================================================
-# 2. JOURNALISM PRINCIPLES & SYSTEM PROMPTS (MCJ502 + TELUGU PRESS)
+# 2. COMPACT, HIGH-SPEED JOURNALISM PROMPTS
 # =====================================================================
 TRANSCRIPTION_SYSTEM_INSTRUCTION = (
-    "You are a verbatim Telugu & English Audio/Video Transcriber.\n"
-    "TASK: Transcribe every spoken word in the attached audio/video recording EXACTLY as spoken.\n"
-    "RULES:\n"
-    "1. Do NOT summarize, paraphrase, skip, or edit the speaker's words.\n"
-    "2. Output clean, accurate Telugu script (and English terms where spoken).\n"
-    "3. If multiple speakers speak, separate them cleanly with timestamps (e.g., [00:12] వక్త 1:).\n"
-    "4. Preserve all names, figures, places, and statements with 100% fidelity."
+    "Transcribe every spoken word in the audio/video EXACTLY as spoken (verbatim) in clean Telugu script. "
+    "Do not summarize or alter words. Add timestamps if multiple speakers speak."
 )
 
 JOURNALISM_BASE = (
-    "You are a Senior Telugu News Desk Editor trained in classical Journalism Principles "
-    "(MCJ502: Truth, Accuracy, Balance, Objectivity, Fairness, Decency) and standard Telugu Newspaper Style "
-    "(వార్తా రచన - Inverted Pyramid, 5Ws & 1H, Active Voice, Clutter-Free Print Register).\n\n"
-    "EDITORIAL RULES:\n"
-    "1. UNIVERSAL ATTRIBUTION: Attribute statements strictly to the Issuing Person / Organization provided. "
-    "If none is provided, write in objective third-person news reporting style.\n"
-    "2. INVERTED PYRAMID & 5Ws+1H: Open with a sharp Lead Paragraph (లీడ్ పేరా) answering Who (ఎవరు), What (ఏమిటి), "
-    "Where (ఎక్కడ), When (ఎప్పుడు), and Why/How (ఎందుకు/ఎలా) in short, active-voice sentences.\n"
-    "3. NEWS vs. VIEWS & PCI ETHICS: Separate verified facts from claims/demands using proper journalistic attribution "
-    "('అని పేర్కొన్నారు', 'అని తెలిపారు', 'అని డిమాండ్ చేశారు'). Avoid defamatory slurs or unverified accusations.\n"
-    "4. AUTHENTIC TELUGU NEWSPAPER REGISTER (ప్రామాణిక పత్రికా భాష): Write in crisp, natural, contemporary Telugu "
-    "suitable for leading Telugu dailies (Eenadu, Sakshi, Andhra Jyothy, Namasthe Telangana).\n"
+    "You are a Senior Telugu News Desk Editor trained in Journalism Principles (MCJ502: Accuracy, Objectivity, Fairness, PCI Ethics) "
+    "and standard Telugu Newspaper Style (Inverted Pyramid, 5Ws & 1H, Active Voice, contemporary Eenadu/Sakshi/Andhra Jyothy print register). "
+    "Attribute statements strictly to the given Issuing Person/Organization (or objective third-person if none given). "
+    "Convert any English/Tanglish input into authentic journalistic Telugu.\n"
 )
 
 PRESS_NOTE_LONG_PROMPT = JOURNALISM_BASE + (
-    "\nOUTPUT FORMAT: COMPREHENSIVE PRINT PRESS NOTE (సమగ్ర పత్రికా ప్రకటన)\n"
+    "FORMAT: COMPREHENSIVE PRINT PRESS NOTE (సమగ్ర పత్రికా ప్రకటన)\n"
     "- Header: పత్రికా ప్రకటన\n"
     "- Dateline: స్థలం, తేదీ\n"
-    "- ప్రధాన శీర్షిక (Headline): Impactful 1-2 line newspaper headline.\n"
-    "- లీడ్ పేరా (Lead): Crisp 5Ws & 1H summary in active voice.\n"
-    "- సమగ్ర వివరాలు (Body): 2-3 well-structured paragraphs with context, facts, and direct quotes.\n"
-    "- ముఖ్యాంశాలు (Key Highlights): 3 to 5 clear bullet points.\n"
-    "- ముగింపు (Conclusion): Closing statement or call to action.\n"
-    "- విడుదల (Issued By): [Issuing Person / Organization Name & Designation]\n"
+    "- ప్రధాన శీర్షిక (Impactful 1-2 line newspaper headline)\n"
+    "- లీడ్ పేరా (Crisp 5Ws & 1H in active voice)\n"
+    "- సమగ్ర వివరాలు (2-3 clear paragraphs with context, facts, and quotes)\n"
+    "- ముఖ్యాంశాలు (3-5 crisp bullet points)\n"
+    "- విడుదల: [Issuing Person / Organization Name & Designation]"
 )
 
 PRESS_NOTE_SHORT_PROMPT = JOURNALISM_BASE + (
-    "\nOUTPUT FORMAT: CRISP / DIGITAL PRESS RELEASE (సంక్షిప్త పత్రికా ప్రకటన)\n"
+    "FORMAT: SHORT DIGITAL PRESS NOTE (సంక్షిప్త పత్రికా ప్రకటన)\n"
     "- Header: సంక్షిప్త పత్రికా ప్రకటన\n"
     "- Dateline: స్థలం, తేదీ\n"
-    "- ప్రధాన శీర్షిక (Headline): Punchy, high-impact headline.\n"
-    "- ప్రధాన వార్త (Core News): 1-2 sharp paragraphs (under 150 words total) with zero filler.\n"
-    "- ముఖ్యాంశాలు (Bullets): 3 crisp bullet points.\n"
-    "- విడుదల (Issued By): [Issuing Person / Organization Name & Designation]\n"
+    "- ప్రధాన శీర్షిక (Punchy headline)\n"
+    "- ప్రధాన వార్త (1-2 sharp paragraphs under 150 words)\n"
+    "- ముఖ్యాంశాలు (3 crisp bullet points)\n"
+    "- విడుదల: [Issuing Person / Organization Name & Designation]"
 )
 
 # =====================================================================
-# 3. HELPER FUNCTIONS
+# 3. HELPER FUNCTIONS (WITH HARD TIMEOUT & ZERO THINKING LATENCY)
 # =====================================================================
 def google_transliterate_telugu(text: str) -> str:
     if not text.strip():
@@ -236,7 +222,7 @@ def google_transliterate_telugu(text: str) -> str:
             continue
         try:
             req_url = url.format(urllib.parse.quote(word))
-            res = requests.get(req_url, headers=headers, timeout=5)
+            res = requests.get(req_url, headers=headers, timeout=4)
             data = res.json()
             if data[0] == "SUCCESS" and len(data[1][0][1]) > 0:
                 converted_words.append(data[1][0][1][0])
@@ -246,23 +232,34 @@ def google_transliterate_telugu(text: str) -> str:
             converted_words.append(word)
     return " ".join(converted_words)
 
-def generate_ai_response(keys: list, contents_list: list, system_instruction: str, temperature=0.25):
+def generate_ai_response(keys: list, contents_list: list, system_instruction: str, temperature=0.25, timeout_sec=20):
     last_error = None
-    active_models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash"]
+    # Active fast models on v1beta
+    active_models = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    
     for key in keys:
         if not key or not key.strip():
             continue
         try:
-            client = genai.Client(api_key=key.strip())
+            # Enforce strict HTTP timeout so the UI never hangs forever
+            client = genai.Client(
+                api_key=key.strip(),
+                http_options=types.HttpOptions(timeout=timeout_sec * 1000)
+            )
             for model_name in active_models:
                 try:
+                    config_args = {
+                        "system_instruction": system_instruction,
+                        "temperature": temperature,
+                    }
+                    # Disable internal thinking on 2.5-flash for instant 2-second output
+                    if "2.5" in model_name:
+                        config_args["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+
                     res = client.models.generate_content(
                         model=model_name,
                         contents=contents_list,
-                        config=types.GenerateContentConfig(
-                            system_instruction=system_instruction,
-                            temperature=temperature,
-                        ),
+                        config=types.GenerateContentConfig(**config_args),
                     )
                     if res and res.text:
                         return res.text
@@ -272,9 +269,10 @@ def generate_ai_response(keys: list, contents_list: list, system_instruction: st
         except Exception as client_err:
             last_error = client_err
             continue
+            
     if last_error:
         raise last_error
-    raise RuntimeError("API key unavailable or quota exceeded.")
+    raise RuntimeError("API key unavailable or request timed out. Please check your Gemini API Key.")
 
 def create_docx_press_note(text: str, date_str: str, location_str: str, issuer_name: str, issuer_desig: str, is_short: bool) -> io.BytesIO:
     doc = Document()
@@ -407,15 +405,9 @@ if "shared_press_notes_input" not in st.session_state:
     st.session_state["shared_press_notes_input"] = ""
 
 # =====================================================================
-# SECTION 1: AUDIO / VIDEO TRANSCRIBER (WITH MOBILE SAFE-LOAD GUIDE)
+# SECTION 1: AUDIO / VIDEO TRANSCRIBER
 # =====================================================================
 st.subheader("🎙️ 1. ఆడియో / వీడియో ట్రాన్స్‌క్రిప్షన్ (Audio / Video to Verbatim Telugu Text)")
-
-st.info(
-    "📱 **మొబైల్ ఆడియో అటాచ్ సూచన (Important for Android):**\n"
-    "1. **Google Chrome** బ్రౌజర్‌లో ఓపెన్ చేయండి (Firefox మొబైల్‌లో ఫైల్ పిక్కర్ తెరిచినప్పుడు బ్యాక్‌గ్రౌండ్ కనెక్షన్ కట్ అవుతుంది).\n"
-    "2. ఫైల్ ఎంచుకునేటప్పుడు పైన ఉన్న *'Audio'* బటన్ కాకుండా **My Files (పసుపు ఫోల్డర్) ➔ Internal Storage ➔ Recordings / Downloads** నుండి ఎంచుకోండి."
-)
 
 col_up1, col_up2 = st.columns([3, 1])
 with col_up1:
@@ -496,7 +488,8 @@ if st.button("⚡ ఆడియోను టెక్స్ట్‌గా మా
                     active_keys,
                     [target_part, "ఈ ఆడియో/వీడియోలో మాట్లాడిన విషయాన్ని మార్పులు లేకుండా ఉన్నదున్నట్లు (word-for-word) తెలుగులో ట్రాన్స్‌క్రైబ్ చేయండి."],
                     TRANSCRIPTION_SYSTEM_INSTRUCTION,
-                    temperature=0.0
+                    temperature=0.0,
+                    timeout_sec=45
                 )
                 st.session_state["transcribed_result"] = transcript
                 st.success("✅ ట్రాన్స్‌క్రిప్షన్ పూర్తయింది!")
@@ -523,7 +516,7 @@ if st.session_state.get("transcribed_result"):
 st.divider()
 
 # =====================================================================
-# SECTION 2: UNIVERSAL PRESS NOTE CREATOR (NO DROPDOWNS, CLEAN & FAST)
+# SECTION 2: UNIVERSAL PRESS NOTE CREATOR
 # =====================================================================
 st.subheader("📰 2. పత్రికా ప్రకటన తయారీ (Press Note Creator — ఏ వ్యక్తికైనా / ఏ అంశంపైనైనా)")
 
@@ -579,7 +572,7 @@ press_source_text = st.text_area(
 )
 
 extra_instructions = st.text_input(
-    "💡 అదనపు సూచనలు / సిట్యుయేషన్ (Optional Instructions — ఉదా: 'రైతుల ఆవేదనను హైలైట్ చేయండి', 'ప్రభుత్వం స్పందించాలని డిమాండ్ చేర్చండి'):",
+    "💡 అదనపు సూచనలు / సిట్యుయేషన్ (Optional Instructions):",
     placeholder="ఏదైనా ప్రత్యేక సూచన ఉంటే ఇక్కడ రాయండి..."
 )
 
@@ -601,9 +594,9 @@ if st.button("🚀 పత్రికా ప్రకటన రూపొంద�
             "పై సమాచారం ఆధారంగా జర్నలిజం నియమాల ప్రకారం ప్రామాణిక తెలుగు పత్రికా ప్రకటనను రూపొందించండి."
         )
 
-        with st.spinner("⚡ జర్నలిజం శైలిలో పత్రికా ప్రకటన రూపొందుతోంది..."):
+        with st.spinner("⚡ పత్రికా ప్రకటన సిద్ధమవుతోంది (2-3 సెకన్లు)..."):
             try:
-                generated_note = generate_ai_response(active_keys, [prompt_payload], chosen_sys, temperature=0.25)
+                generated_note = generate_ai_response(active_keys, [prompt_payload], chosen_sys, temperature=0.25, timeout_sec=15)
                 st.session_state["draft_note"] = generated_note
                 st.session_state["final_note"] = generated_note
                 st.session_state["is_short_selected"] = is_short
